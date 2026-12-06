@@ -2,7 +2,10 @@
 <%- include('../partials/pagehead', { back: '/proc', eyebrow: 'Sistem Proc & Res', heading: 'Kelola ' + label, sub: collection === 'procCategories' ? 'Kategori yang wajib project akan meminta pengaju memilih project, sehingga masuk ke arus kas project.' : '' }) %>
 
 <form class="card form" method="post" action="/proc/<%= view %>">
-  <label><%= label %> baru<input name="name" required></label>
+  <label><%= label %> baru
+    <textarea name="names" rows="4" required placeholder="Satu per baris, contoh:&#10;Operasional&#10;Pembelian material&#10;Sewa alat"></textarea>
+  </label>
+  <p class="muted small">Bisa langsung beberapa sekaligus, satu per baris. Nama yang sudah ada dilewati; yang nonaktif diaktifkan kembali.</p>
   <% if (collection === 'procCategories') { %>
     <label class="check"><input type="checkbox" name="requiresProject" value="1"> Wajib pilih project</label>
   <% } %>
