@@ -94,6 +94,37 @@ Pengembangan lokal tanpa Telegram: `npm run dev`, lalu buka http://localhost:300
 
 Tes: `npm test`
 
+## Setup otomatis di Mac
+
+Satu perintah untuk menjalankan One Hub di Mac. Mac menjadi servernya, dan alamat HTTPS-nya disediakan gratis lewat Cloudflare Tunnel:
+
+```bash
+git clone https://github.com/yasirdataengineer/Data_Analist_Project.git onehub
+cd onehub
+bash scripts/setup-mac.sh
+```
+
+Yang dilakukan skrip:
+1. Memasang yang belum ada: Homebrew, Node.js, cloudflared, dan pm2.
+2. Membuat `.env`: meminta token bot (dari @BotFather), mengisi `TELEGRAM_BOT_USERNAME` dan `SESSION_SECRET`, lalu **mendeteksi ID Telegram pemilik** dari pesan `/start` yang Anda kirim ke bot. Data disimpan di `~/OneHub-data` (di luar folder kode).
+3. Menyiapkan alamat HTTPS. Pilihannya:
+   - **Cepat:** alamat acak `*.trycloudflare.com` yang berubah setiap restart. Bot otomatis mengikuti alamat baru.
+   - **Domain sendiri:** alamat tetap, lewat named tunnel Cloudflare.
+4. Menjalankan **app, bot, tunnel, dan backup harian (02.00, simpan 30 terakhir di `~/OneHub-backups`)** dengan pm2.
+5. Opsional (meminta password Mac): menyala otomatis setelah Mac restart, dan Mac tidak tidur selama tersambung charger.
+
+Skrip aman dijalankan ulang: nilai `.env` dan data yang sudah ada tidak diubah.
+
+| Perintah | Fungsi |
+|---|---|
+| `pm2 status` | Status app, bot, tunnel, backup |
+| `pm2 logs onehub` / `pm2 logs onehub-tunnel` | Log aplikasi / alamat tunnel |
+| `bash scripts/update-mac.sh` | Backup → `git pull` → install → restart |
+| `bash scripts/backup.sh` | Backup sekarang |
+| `pm2 delete ecosystem.config.js` | Menghentikan dan melepas One Hub dari pm2 |
+
+Catatan: Mac harus menyala dan terhubung internet. MacBook tetap tidur kalau layarnya ditutup, kecuali tersambung ke monitor luar dan charger. Dengan tunnel cepat, aplikasi yang sudah dipasang sebagai PWA perlu dibuka ulang dari bot setiap kali alamatnya berubah. Pakai domain sendiri agar alamatnya tetap.
+
 ## Menghubungkan ke Telegram
 
 1. Buat bot di [@BotFather](https://t.me/BotFather) dan salin tokennya ke `TELEGRAM_BOT_TOKEN`.
@@ -108,6 +139,8 @@ Tes: `npm test`
 server.js            entry point + konfigurasi dari env
 app.js               Express app, auth Telegram, routing
 bot.js               bot long-polling (menu button, /start, /id, konfirmasi login)
+ecosystem.config.js  proses pm2 (app, bot, tunnel, backup) untuk Mac
+scripts/             setup-mac.sh, update-mac.sh, tunnel.sh, backup.sh
 routes/progress.js    Monitoring Progres (penugasan & evaluasi)
 routes/attendance.js  Sistem Absensi
 routes/payroll.js     Sistem Payroll (perhitungan di lib/payroll.js)
