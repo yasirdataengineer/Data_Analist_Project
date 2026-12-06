@@ -35,15 +35,32 @@
   <div class="card stat-row"><span>Masuk pada periode</span><b><%= d.rupiah(summary.in) %></b></div>
   <div class="card stat-row"><span>Keluar pada periode</span><b><%= d.rupiah(summary.out) %></b></div>
 
+  <% if (typeTotals.length) { %>
+  <h3 class="section">Per jenis pengajuan <span class="muted small"><%= period ? d.formatMonth(period) : 'semua periode' %></span></h3>
+  <div class="card table-card">
+    <table class="ledger">
+      <tbody>
+      <% typeTotals.forEach(t => { %>
+        <tr><td><b><%= t.typeName %></b><br><span class="muted small"><%= t.count %> pengajuan</span></td><td class="neg">− <%= d.rupiah(t.out) %></td></tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+
   <h3 class="section">Laporan penggunaan dana <span class="muted small"><%= period ? d.formatMonth(period) : 'semua periode' %></span></h3>
   <% if (!rows.length) { %><div class="card empty">Belum ada transaksi.</div><% } else { %>
   <div class="card table-card">
     <table class="ledger">
       <tbody>
       <% const label = { opening: 'Saldo awal', topup: 'Tambah saldo', refund: 'Pengembalian sisa', transfer: 'Transfer pengajuan' }; %>
-      <% rows.forEach(e => { %>
+      <% rows.forEach(e => { const r = e.request; %>
         <tr>
-          <td><b><%= label[e.type] %></b><% if (e.requestNumber) { %> · <a href="/proc/<%= e.requestId %>"><%= e.requestNumber %></a><% } %><br><span class="muted small"><%= d.formatDate(e.date) %><%= e.note ? ' · ' + e.note : '' %></span></td>
+          <td>
+            <b><%= r ? (e.type === 'refund' ? 'Pengembalian sisa · ' : '') + r.typeName : label[e.type] %></b>
+            <% if (r) { %> · <a href="/proc/<%= r.id %>"><%= r.number %></a><% } %>
+            <br><span class="muted small"><%= d.formatDate(e.date) %><% if (r) { %> · <%= r.userName %><%= r.projectLabel ? ' — ' + r.projectLabel : ' — ' + r.categoryName %><% } %><%= e.note ? ' · ' + e.note : '' %></span>
+          </td>
           <td class="<%= e.amount > 0 ? 'pos' : 'neg' %>"><%= e.amount > 0 ? '+' : '−' %> <%= d.rupiah(Math.abs(e.amount)) %></td>
         </tr>
       <% }) %>

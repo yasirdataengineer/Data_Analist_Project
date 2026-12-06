@@ -122,4 +122,11 @@ public/              CSS, script, manifest PWA, service worker, ikon, halaman of
 data/                db.json & foto upload (dibuat otomatis, tidak di-commit)
 ```
 
+### Data harus di penyimpanan permanen
+
+Semua data (pengguna, pengajuan, jenis pengajuan, petty cash, dll.) ada di `data/db.json`, dan foto di `data/uploads/`. Kalau folder ini terhapus, misalnya saat redeploy di hosting yang disknya tidak permanen, One Hub mulai dari kosong lagi dengan jenis pengajuan bawaan. Saat itu terjadi, server menulis peringatan `No data file at …` di log.
+
+- **Railway / Render / Fly:** pasang *volume* / *persistent disk*, lalu arahkan `DATA_FILE` dan `UPLOAD_DIR` ke dalamnya (mis. `/data/db.json` dan `/data/uploads`).
+- **Mac / VPS:** jangan hapus atau pindahkan folder `data/`, dan backup rutin (Time Machine, salin `data/` ke Google Drive, dll.).
+
 Data disimpan di `data/db.json` (cukup untuk tim kecil). Untuk skala lebih besar, `lib/store.js` bisa diganti dengan database seperti PostgreSQL tanpa mengubah route.

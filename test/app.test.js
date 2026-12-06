@@ -508,3 +508,43 @@ test('admin can set an employee WhatsApp number; duplicates rejected', async () 
   assert.strictEqual((await post('/pengguna/96', admin, { phone: '081299990090' })).status, 400); // Dimas's number
   assert.strictEqual((await post('/pengguna/96', admin, { phone: 'abc' })).status, 400);
 });
+
+test('jenis pengajuan: add many at once, skip duplicates, reactivate turned-off ones', async () => {
+  const admin = await member({ id: 100, first_name: 'AdminBulk' }, 'admin');
+  let res = await post('/proc/jenis', admin, { names: 'Material\nBBM & tol\n\nmaterial\nOperasional' });
+  assert.strictEqual(res.status, 302);
+  assert.match(decodeURIComponent(res.headers.get('location')), /2 ditambahkan, 1 sudah ada/);
+
+  const page = await html('/proc/jenis', admin);
+  const id = idFrom(page, new RegExp(`/proc/jenis/${UUID}"[^>]*>\\s*<input name="name" value="BBM &amp; tol"`));
+  await post(`/proc/jenis/${id}`, admin, { active: '0' });
+  assert.ok(!(await html('/proc/baru', admin)).includes('>BBM &amp; tol<'));
+
+  res = await post('/proc/jenis', admin, { names: 'bbm & TOL' });
+  assert.match(decodeURIComponent(res.headers.get('location')), /1 diaktifkan kembali/);
+  assert.ok((await html('/proc/baru', admin)).includes('>BBM &amp; tol<'));
+  assert.strictEqual((await post('/proc/jenis', admin, { names: 'Material' })).status, 400);
+});
+
+test('lap pettycash shows jenis pengajuan per transfer and totals per jenis', async () => {
+  const owner = await login(OWNER);
+  const admin = await member({ id: 101, first_name: 'AdminLap' }, 'admin');
+  const staff = await member({ id: 102, first_name: 'Dayat' }, 'karyawan');
+  await post('/kas/entry', admin, { type: 'topup', amount: '5.000.000', date: '2026-11-02' });
+
+  const form = await html('/proc/baru', staff);
+  const typeId = idFrom(form, new RegExp(`<option value="${UUID}">Material`));
+  const kantor = idFrom(form, new RegExp(`<option value="${UUID}" data-project="0">Kantor`));
+  for (const amount of ['300000', '200000']) {
+    const created = await postForm('/proc', staff, { typeId, categoryId: kantor, amount, description: 'Kabel & skun' });
+    const url = created.headers.get('location').split('?')[0];
+    await post(`${url}/approve`, owner, {});
+    await postForm(`${url}/transfer`, admin, { amount, date: '2026-11-03', source: 'petty' }, { proof: 'tf.png' });
+  }
+
+  const petty = await html('/kas?tab=petty&periode=2026-11', admin);
+  assert.match(petty, /<b>Material<\/b>\s*· <a href="\/proc\//);
+  assert.match(petty, /Dayat — Kantor/);
+  assert.match(petty, /Per jenis pengajuan/);
+  assert.match(petty, /<b>Material<\/b><br><span class="muted small">2 pengajuan<\/span><\/td><td class="neg">− Rp 500\.000/);
+});

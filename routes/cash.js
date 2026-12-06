@@ -26,8 +26,28 @@ module.exports = ({ store, config, need, notifier }) => {
 
     if (tab === 'petty') {
       const summary = pettySummary(store, period);
-      const reqLabel = (id) => store.find('procRequests', (r) => r.id === id)?.number || '';
-      Object.assign(locals, { summary, rows: summary.rows.map((e) => ({ ...e, requestNumber: reqLabel(e.requestId) })), refundable: refundable() });
+      const requests = new Map();
+      const requestFor = (id) => {
+        if (!id) return null;
+        if (!requests.has(id)) {
+          const r = store.find('procRequests', (x) => x.id === id);
+          requests.set(id, r ? decorateRequest(store, r) : null);
+        }
+        return requests.get(id);
+      };
+      const rows = summary.rows.map((e) => ({ ...e, request: requestFor(e.requestId) }));
+      // Net petty cash spent per jenis pengajuan in the period (transfers minus returned remainders).
+      const byType = new Map();
+      for (const e of rows) {
+        if (!e.request || !['transfer', 'refund'].includes(e.type)) continue;
+        const key = e.request.typeName;
+        const t = byType.get(key) || { typeName: key, out: 0, count: new Set() };
+        t.out -= e.amount;
+        t.count.add(e.request.id);
+        byType.set(key, t);
+      }
+      const typeTotals = [...byType.values()].map((t) => ({ ...t, count: t.count.size })).sort((a, b) => b.out - a.out);
+      Object.assign(locals, { summary, rows, typeTotals, refundable: refundable() });
     } else if (tab === 'approval') {
       const order = ['pending', 'approved', 'transferred', 'closed', 'rejected'];
       const rows = store

@@ -37,5 +37,10 @@ if (config.whatsapp.enabled && (!config.whatsapp.businessNumber || !config.whats
 }
 if (!config.botToken && !config.devLogin) console.warn('[warn] TELEGRAM_BOT_TOKEN not set; Telegram login will fail.');
 
-const app = createApp(config, new Store(config.dataFile));
+const store = new Store(config.dataFile);
+if (store.isNew) {
+  console.warn(`[warn] No data file at ${config.dataFile}; starting with empty data and default jenis pengajuan.`);
+  console.warn('[warn] If One Hub had data before, this folder was wiped or DATA_FILE points somewhere new. Use persistent storage for DATA_FILE and UPLOAD_DIR.');
+}
+const app = createApp(config, store);
 app.listen(config.port, () => console.log(`${config.appName} listening on :${config.port}`));

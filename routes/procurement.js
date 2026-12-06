@@ -95,14 +95,39 @@ module.exports = ({ store, upload, config, need, notifier }) => {
     router.get(`/${view}`, need('proc.configure'), (req, res) => {
       res.render('procurement/options', { collection, view, label, rows: store.all(collection) });
     });
+    // Accepts one name, or many at once (one per line). Existing names are skipped, or reactivated
+    // if they had been turned off.
     router.post(`/${view}`, need('proc.configure'), (req, res) => {
-      const name = (req.body.name || '').trim();
-      if (!name) throw badRequest('Nama wajib diisi.');
-      if (store.find(collection, (x) => x.name.toLowerCase() === name.toLowerCase())) throw badRequest(`${label} "${name}" sudah ada.`);
-      const doc = { name, active: true };
-      if (collection === 'procCategories') doc.requiresProject = req.body.requiresProject === '1';
-      store.insert(collection, doc);
-      res.redirect(`/proc/${view}?ok=${encodeURIComponent(name)} ditambahkan`);
+      const seen = new Set();
+      const names = String(req.body.names ?? req.body.name ?? '')
+        .split(/\r?\n/)
+        .map((n) => n.trim().replace(/\s+/g, ' '))
+        .filter((n) => n && !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase()));
+      if (!names.length) throw badRequest('Nama wajib diisi.');
+      const added = [];
+      const reactivated = [];
+      const skipped = [];
+      for (const name of names) {
+        const existing = store.find(collection, (x) => x.name.toLowerCase() === name.toLowerCase());
+        if (existing && !existing.active) {
+          store.update(collection, existing.id, { active: true });
+          reactivated.push(existing.name);
+        } else if (existing) {
+          skipped.push(existing.name);
+        } else {
+          const doc = { name, active: true };
+          if (collection === 'procCategories') doc.requiresProject = req.body.requiresProject === '1';
+          store.insert(collection, doc);
+          added.push(name);
+        }
+      }
+      if (!added.length && !reactivated.length) throw badRequest(`${label} ${skipped.map((n) => `"${n}"`).join(', ')} sudah ada.`);
+      const msg = [
+        added.length && `${added.length} ditambahkan`,
+        reactivated.length && `${reactivated.length} diaktifkan kembali`,
+        skipped.length && `${skipped.length} sudah ada`,
+      ].filter(Boolean).join(', ');
+      res.redirect(`/proc/${view}?ok=${encodeURIComponent(msg)}`);
     });
     router.post(`/${view}/:id`, need('proc.configure'), (req, res, next) => {
       const row = store.find(collection, (x) => x.id === req.params.id);
